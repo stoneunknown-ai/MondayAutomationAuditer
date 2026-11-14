@@ -1,6 +1,6 @@
 # Stone Unknown · Automation Control Room
 
-Handover from claude.ai chat, 14/11/2026. Current version: **v3.1**.
+Handover from claude.ai chat, 14/11/2026. Current version: **v3.2**. Lives in GitHub, deploys on Railway.
 
 ## What this is
 A single-page tool (`index.html`) that maps every monday.com automation and email on Stone Unknown's DJ Overview board, shows what each client receives and when, checks board data for problems, and lists fixes.
@@ -19,14 +19,17 @@ Owner: Jake Stone (Jacob Stone), Stone Unknown Entertainment PTY LTD, Perth WA.
 - `index.html` — the whole tool, self-contained (HTML, CSS, JavaScript, embedded email data).
 - `data/emails.json` — every automation email (subject, recipient, body) keyed `WF <id>` (new workflows) or `Legacy <id>` (classic automations).
 - `data/columns.json` — live column IDs on the board and their plain names.
-- `versions/` — saved copies v2.7 to v3.1. Versions before v2.7 were never saved.
+- `versions/` — saved copies v2.7 to v3.2. Versions before v2.7 were never saved.
+- `server.js`, `package.json`, `railway.json`, `.env.example` — hosting. `.env` is never committed.
+- `test/run.js` — smoke test (`npm test`): mock monday API, Chromium loads the page, checks routes, read-only guard, all tabs.
 
-## Live data: needs re-wiring in Claude Code
-The page reads the board through `window.claude.use("mcp")` calling the monday.com connector tool `all_api_read`. That only works inside a claude.ai artifact. To run locally, replace the `q()` function with one of:
-1. A direct call to `https://api.monday.com/v2` with a monday API token kept in a `.env` file (never committed), served by a small local server so the token never reaches the browser.
-2. A build step where Claude Code uses its monday.com connection to dump the board to `data/board.json`, and the page reads that file.
+## Live data: how it works now (v3.2)
+`server.js` (Node, no dependencies) serves `index.html`, `data/` and `versions/`, and forwards GraphQL from the page's `q()` to `https://api.monday.com/v2` with the token from `MONDAY_API_TOKEN`. The token never reaches the browser. Mutations are rejected, so the tool is read only. Optional `APP_PASSWORD` puts a basic-auth password on the whole site.
 
-Keep the same GraphQL queries (pages of 100 items, up to 40 pages).
+Local: `cp .env.example .env`, add the token, `node --env-file=.env server.js`, open http://localhost:3000.
+Railway: deploy from GitHub, set `MONDAY_API_TOKEN` and `APP_PASSWORD` as variables. `railway.json` sets the start command.
+
+Same GraphQL queries as before (pages of 100 items, up to 40 pages). `window.claude` is gone.
 
 ## Brand (match stoneunknown.com)
 Slate `#3D444A` header and buttons, cream page `#F5F2EC`, white cards, text `#222222`, font Montserrat. **No gold.** Logo: `https://assets.cdn.filesafe.space/LACm2eVahDodDJM6CioJ/media/67b6d1775f4d69685f0759b1.png` (alt "STONE UNKNOWN").
@@ -90,4 +93,4 @@ A client who pays a deposit then the balance gets the "Thank you for your deposi
 - 22 Event Category rules could be 3.
 
 ## Testing
-Syntax: extract the `<script>` blocks and run `node --check`. Functional: stub `document`, `localStorage`, `matchMedia` and `window.claude`, feed mock board items, call `render()`, `upcoming()`, `health()`, `openLive()`. Test bad dates (with a time, year 2124, garbage text).
+`npm test` runs the smoke test. Syntax: extract the `<script>` blocks and run `node --check`. Functional: stub `document`, `localStorage`, `matchMedia` and `window.claude`, feed mock board items, call `render()`, `upcoming()`, `health()`, `openLive()`. Test bad dates (with a time, year 2124, garbage text).

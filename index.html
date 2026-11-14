@@ -171,7 +171,7 @@ mark.empty{background:var(--markbad);color:var(--red);font-weight:600}
 <div class="tscroll"><table class="tbl"><thead><tr><th>When</th><th>Does</th><th>To</th><th>State</th><th>Code</th></tr></thead><tbody id="rows"></tbody></table></div>
 </section>
 <section id="v-ver" class="hide">
-<div class="lede"><h1>Version history</h1><p>Every update is logged here. Versions with a snapshot can be restored: tell Claude “roll back the automation map to v2.7” and paste nothing else.</p></div>
+<div class="lede"><h1>Version history</h1><p>Every update is logged here. Versions with a snapshot can be restored: tell Claude “roll back the automation map to v2.7” and it restores the saved copy from the versions folder.</p></div>
 <div id="vers"></div>
 </section>
 <section id="v-fix" class="hide">
@@ -431,7 +431,7 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.query
 render();rows();fixes();
 </script>
 <script>
-const DJ=1691336670,SRV="monday.com",TOOL="all_api_read";
+const DJ=1691336670,API="/api/monday";
 const COLS=["status","event_type","color_mm5y9kk8","enter_event_date","date7","date2","date_mkygkyh1","text5","status_1_mknaaa5q","text1","location","text66","numbers"];
 const ccp=v=>v?`<button class="cp" data-copy="${esc(v)}" title="Copy">${esc(v)}</button>`:"";
 const money=v=>v&&!isNaN(+v)?"$"+(+v).toLocaleString("en-AU")+" +GST":"";
@@ -475,15 +475,16 @@ function parseP(r){let p=r&&r.payload;if(p==null&&r&&Array.isArray(r.content)){c
  if(p&&p.errors&&p.errors.length)throw {code:"monday_error",message:p.errors.map(e=>e.message).join("; ").slice(0,300)};
  if(p&&p.error_message)throw {code:"monday_error",message:String(p.error_message)};
  return p&&p.data?p.data:p;}
-const DBG={build:"2026-11-10b",mcp:"not checked",perm:"not checked",calls:[]};
+const DBG={build:"2026-11-14 v3.2",mcp:"server /api/monday",perm:"not checked",calls:[]};
 const redact=s=>String(s).replace(/[^\s"@]+@[^\s"@]+\.[a-z.]+/gi,"[email]").replace(/("name"\s*:\s*")[^"]*"/g,'$1[name]"').replace(/("text"\s*:\s*")[^"]{0,200}"/g,'$1[value]"');
 async function q(query,variables){const rec={at:new Date().toISOString(),query:query.replace(/\s+/g," ").slice(0,160)};DBG.calls.push(rec);if(DBG.calls.length>6)DBG.calls.shift();
- try{const r=await mcp.callTool(SRV,TOOL,{query,variables:JSON.stringify(variables||{})});
-  rec.resultKeys=r?Object.keys(r).join(","):"none";rec.payloadType=r&&r.payload===undefined?"undefined":Array.isArray(r&&r.payload)?"array":typeof(r&&r.payload);rec.contentTypes=r&&Array.isArray(r.content)?r.content.map(b=>b.type).join(","):"";
-  rec.raw=redact(typeof(r&&r.payload)==="string"?r.payload:JSON.stringify(r&&(r.payload!==undefined?r.payload:r.content))).slice(0,700);
-  const p=parseP(r);rec.ok=true;return p;}
- catch(e){rec.ok=false;rec.err={code:e&&e.code,message:e&&e.message,server:e&&e.server,retryable:e&&e.retryable,name:e&&e.name,str:String(e).slice(0,200)};throw e;}}
-function debugText(e,stage){return ["STONE UNKNOWN AUTOMATION MAP · DEBUG REPORT","Paste this into the Claude chat.","","Time: "+new Date().toISOString(),"Build: "+DBG.build,"Stage: "+stage,"MCP available: "+DBG.mcp,"monday.com permission: "+DBG.perm,"Items read before failure: "+((typeof LOADED_SO_FAR!=="undefined")?LOADED_SO_FAR:"?"),"","Error: "+JSON.stringify(e?{code:e.code,message:e.message,server:e.server,retryable:e.retryable,name:e.name,str:String(e).slice(0,300),stack:(e.stack||"").split("\n").slice(0,3).join(" | ")}:null),"","Last calls:",...DBG.calls.map((c,i)=>"#"+(i+1)+" "+JSON.stringify(c)),"","Browser: "+navigator.userAgent.slice(0,140)].join("\n");}
+ try{const r=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query,variables:variables||{}})});
+  const txt=await r.text();rec.http=r.status;rec.raw=redact(txt).slice(0,700);
+  let j;try{j=JSON.parse(txt)}catch(e){throw {code:"bad_response",message:"HTTP "+r.status+": "+txt.slice(0,200)};}
+  const p=parseP({payload:j});if(!r.ok&&!(p&&(p.boards||p.next_items_page)))throw {code:"http_"+r.status,message:(j&&j.error_message)||("HTTP "+r.status)};
+  rec.ok=true;return p;}
+ catch(e){rec.ok=false;rec.err={code:e&&e.code,message:e&&e.message,name:e&&e.name,str:String(e).slice(0,200)};throw e;}}
+function debugText(e,stage){return ["STONE UNKNOWN AUTOMATION MAP · DEBUG REPORT","Paste this into the Claude chat.","","Time: "+new Date().toISOString(),"Build: "+DBG.build,"Stage: "+stage,"Data source: "+DBG.mcp,"Server token: "+DBG.perm,"Items read before failure: "+((typeof LOADED_SO_FAR!=="undefined")?LOADED_SO_FAR:"?"),"","Error: "+JSON.stringify(e?{code:e.code,message:e.message,server:e.server,retryable:e.retryable,name:e.name,str:String(e).slice(0,300),stack:(e.stack||"").split("\n").slice(0,3).join(" | ")}:null),"","Last calls:",...DBG.calls.map((c,i)=>"#"+(i+1)+" "+JSON.stringify(c)),"","Browser: "+navigator.userAgent.slice(0,140)].join("\n");}
 function showFail(msg,e,stage){const rep=debugText(e,stage);window.__lastDebug=rep;
  document.getElementById("livebar").innerHTML=`<button class="btn" onclick="loadAll()">Load live data</button>`;
  ["upcoming","health"].forEach(x=>document.getElementById(x).innerHTML=`<div class="err"><b>${esc(msg)}</b><p style="margin:10px 0 8px;font-size:13px">Copy the report below and paste it into the Claude chat so it can be fixed. Client names, emails and field values are removed.</p><button class="btn" onclick="copyDebug(this)">Copy debug report</button><textarea readonly style="display:block;width:100%;height:150px;margin-top:10px;font:12px ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--page);color:var(--ink)" onclick="this.select()">${esc(rep)}</textarea></div>`);}
@@ -543,18 +544,19 @@ function health(){const cnt={};ITEMS.forEach(i=>cnt[i.g]=(cnt[i.g]||0)+1);
  ["In Quote Sent with no Quote Sent Date","No follow ups will fire.",ITEMS.filter(i=>i.g==="new_group87023"&&!pd(i.c.date7))],
  ["Same email on more than one active item","The duplicate lead bug: double emails.",(()=>{const m={};ITEMS.filter(i=>["gig","new_group87023","duplicate_of_clubs"].includes(i.g)&&i.c.text5).forEach(i=>{const k=i.c.text5.trim().toLowerCase();(m[k]=m[k]||[]).push(i)});return Object.values(m).filter(l=>l.length>1).flat()})()]];
  document.getElementById("health").innerHTML=checks.map(([h,p,l])=>`<div class="hcard"><h3>${l.length?"⚠️ ":"✅ "}${h} <small style="color:var(--muted);font-weight:500">${l.length}</small></h3><p>${p}</p>${l.length?`<ul>${l.slice(0,40).map(i=>`<li><b>${esc(i.name)}</b> ${ccp(i.c.text5)}${ccp(i.c.text1)} · ${esc(GN[i.g]||"")}${money(i.c.numbers)?" · "+money(i.c.numbers):""}${i.c.enter_event_date?" · event "+dd(pd(i.c.enter_event_date)):""}${i.c.date7&&h.startsWith("Quote")?" · quoted "+dd(pd(i.c.date7)):""}${h.startsWith("Category")?" · "+esc(i.c.event_type)+" → "+esc(i.c.color_mm5y9kk8):""}${h.startsWith("Email")||h.startsWith("Same")?" · "+esc(i.c.text5):""}</li>`).join("")}${l.length>40?`<li>+${l.length-40} more</li>`:""}</ul>`:""}</div>`).join("");}
-(async()=>{upcoming();const cl=window.claude;mcp=cl?await cl.use("mcp"):null;
- if(!mcp){DBG.mcp=cl?"use(mcp) returned null":"window.claude missing";showFail("Live data works when this page is open in Claude with monday.com connected.",null,"startup");return;}
- DBG.mcp="yes";let st="prompt";try{const pm=await cl.use("permissions");if(pm)st=await pm.state("mcp:"+SRV).catch(()=>"prompt");else st="permissions api null";}catch(e){st="permissions error: "+e;}DBG.perm=st;
- if(st==="granted")loadAll();else{document.getElementById("livebar").innerHTML='<button class="btn" onclick="loadAll()">Load live data</button>';["upcoming","health"].forEach(x=>document.getElementById(x).innerHTML='<div class="stop">Click Load live data to read your board. Read only, nothing gets changed.</div>');}})();
+(async()=>{upcoming();let h=null;try{h=await (await fetch("/api/health")).json()}catch(e){}
+ if(!h){DBG.perm="server unreachable";showFail("Live data needs the server running (node server.js). Opening index.html as a file will not load the board.",null,"startup");return;}
+ if(!h.token){DBG.perm="no token";showFail("Live data needs MONDAY_API_TOKEN set on the server. Copy .env.example to .env or set it in Railway variables.",null,"startup");return;}
+ DBG.perm="granted";loadAll();})();
 </script>
 <script>
 const VERSIONS=[
-{v:"3.1",d:"10/11/2026",c:["Removed Fully Paid subject issue: a deposit can be the full payment, subject is correct"],snap:"/_blob/ededf2e6e856827ab40475245918aad2"},
-{v:"3.0",d:"10/11/2026",c:["Fix list laid out as Issue / Fix / Automation Number with one-tap copy"],snap:"/_blob/3f368e4c01e884ed1f6e9ac5cb6f79d0"},
-{v:"2.9",d:"10/11/2026",c:["Visual timeline strip with the avatar at every client email, tap to jump","Emails-by-stage chart and who-gets-what bar","Icons for each recipient type on every card"],snap:"/_blob/6164b0280daba2245d13ae4f252af597"},
-{v:"2.8",d:"10/11/2026",c:["Client journey personas with avatars: Walter (Wedding), Gary (General), Carley (Club)","Avatar marks every day the client gets an email"],snap:"/_blob/cb710fa5fadd29183622f199b2b15725"},
-{v:"2.7",d:"10/11/2026",c:["Version history tab and rollback snapshots added"],snap:"/_blob/b972505a6100a608c6140012cd4cb705"},
+{v:"3.2",d:"14/11/2026",c:["Moved out of claude.ai: live data now comes from a small Node server (server.js) that holds the monday API token and forwards read-only queries","Ready for GitHub and Railway: package.json, railway.json, .env.example, README","Email data and column names also saved as data/emails.json and data/columns.json","Saved copies v2.7 to v3.1 kept in versions/"],snap:"versions/automation-map-v3.2.html"},
+{v:"3.1",d:"10/11/2026",c:["Removed Fully Paid subject issue: a deposit can be the full payment, subject is correct"],snap:"versions/automation-map-v3.1.html"},
+{v:"3.0",d:"10/11/2026",c:["Fix list laid out as Issue / Fix / Automation Number with one-tap copy"],snap:"versions/automation-map-v3.0.html"},
+{v:"2.9",d:"10/11/2026",c:["Visual timeline strip with the avatar at every client email, tap to jump","Emails-by-stage chart and who-gets-what bar","Icons for each recipient type on every card"],snap:"versions/automation-map-v2.9.html"},
+{v:"2.8",d:"10/11/2026",c:["Client journey personas with avatars: Walter (Wedding), Gary (General), Carley (Club)","Avatar marks every day the client gets an email"],snap:"versions/automation-map-v2.8.html"},
+{v:"2.7",d:"10/11/2026",c:["Version history tab and rollback snapshots added"],snap:"versions/automation-map-v2.7.html"},
 {v:"2.6",d:"10/11/2026",c:["Client details on live views: email, mobile, venue, time, total, notes","Open in monday link from monday’s item URL"]},
 {v:"2.5",d:"10/11/2026",c:["Fixed crash on unreadable dates (getUTCDate on null)","Coming up and Board health fail independently"]},
 {v:"2.4",d:"10/11/2026",c:["Copyable debug report on any live-data failure, client data stripped"]},
@@ -566,6 +568,6 @@ const VERSIONS=[
 {v:"1.2",d:"10/11/2026",c:["Wedding Music Form board added"]},
 {v:"1.1",d:"10/11/2026",c:["Corrected: quote follow ups stop via 1200-month date push, except 5 statuses"]},
 {v:"1.0",d:"10/11/2026",c:["First automation map from the DJ Overview board audit (116 automations)"]}];
-function vers(){document.getElementById("vers").innerHTML=VERSIONS.map((x,i)=>`<div class="hcard"><h3>v${x.v} <small style="color:var(--muted);font-weight:500">${x.d}${i===0?" · current":""}</small></h3><ul>${x.c.map(c=>`<li>${esc(c)}</li>`).join("")}</ul><p style="margin:8px 0 0">${x.snap&&x.snap.startsWith("/_blob/")?`Snapshot saved · <a href="${x.snap}" target="_blank" rel="noopener">view raw</a>`:x.snap?"Snapshot saving…":"No snapshot (made before version history existed)"}</p></div>`).join("");}
+function vers(){document.getElementById("vers").innerHTML=VERSIONS.map((x,i)=>`<div class="hcard"><h3>v${x.v} <small style="color:var(--muted);font-weight:500">${x.d}${i===0?" · current":""}</small></h3><ul>${x.c.map(c=>`<li>${esc(c)}</li>`).join("")}</ul><p style="margin:8px 0 0">${x.snap?`Saved copy · <a href="${x.snap}" target="_blank" rel="noopener">open ${esc(x.snap)}</a>`:"No saved copy (made before version history existed)"}</p></div>`).join("");}
 vers();
 </script></body></html>

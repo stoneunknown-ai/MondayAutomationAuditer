@@ -1,0 +1,12 @@
+{
+  "name": "stone-unknown-automation-control-room",
+  "version": "3.2.0",
+  "private": true,
+  "description": "Maps every monday.com automation and email on the Stone Unknown DJ Overview board.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/run.js"
+  },
+  "engines": { "node": ">=18" }
+}
